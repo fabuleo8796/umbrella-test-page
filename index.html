@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <title>Umbrella Flow Personal</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <script type="importmap">{ "imports": { "three": "./TemplateData/three.module.min.js" } }</script>
+    <style>
+      @font-face { font-family: "Bungee"; src: url("TemplateData/bungee.ttf") format("truetype"); font-display: swap; }
+      :root { --gold: #ffd14d; --ink: #1c1433; }
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d1840; }
+      #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; background: #1d1840; }
+
+      /* ---- loading = the flight up: the umbrella rides the wind through the clouds, an altimeter fills as the game loads ---- */
+      #loading { position: fixed; inset: 0; overflow: hidden; pointer-events: none; transition: opacity 0.9s ease;
+                 background: linear-gradient(180deg, #2a1f5c 0%, #6a3f8c 45%, #d4787f 75%, #f6b183 100%); }
+      #loading.done { opacity: 0; }
+      #three { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #logo { position: absolute; left: 4vmin; top: 3.6vmin; font: 4.2vmin/0.92 "Bungee", system-ui, sans-serif; color: #fff;
+              text-shadow: 0.3vmin 0.3vmin 0 rgba(28,20,51,0.5); }
+      #logo b { color: var(--gold); font-weight: normal; }
+      /* altimeter: a tall glass pill on the right; the city at the bottom, Olympus at the top */
+      #alt { position: absolute; right: 5vmin; top: 50%; transform: translateY(-50%); height: 62vh; display: flex; align-items: stretch; gap: 1.6vmin; }
+      #labels { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; text-align: right;
+                font: 1.7vmin/1.15 "Bungee", system-ui, sans-serif; color: rgba(255,255,255,0.75); letter-spacing: 0.04em;
+                text-shadow: 0.2vmin 0.2vmin 0 rgba(28,20,51,0.55); padding: 0.4vmin 0; }
+      #labels .top { color: var(--gold); }
+      #track { position: relative; width: 2.2vmin; min-width: 12px; border-radius: 99px; background: rgba(28,20,51,0.5);
+               box-shadow: inset 0 0 0 2px rgba(255,255,255,0.2); }
+      #track i { position: absolute; left: 22%; right: 22%; height: 2px; background: rgba(255,255,255,0.35); }
+      #level { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 99px; background: linear-gradient(0deg, #ffb83a, var(--gold)); }
+      #mark { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); width: 4.4vmin; height: 4.4vmin; min-width: 24px; min-height: 24px;
+              border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 0.35vmin var(--gold); display: grid; place-items: center; }
+      #mark svg { width: 64%; height: 64%; }
+      #center { position: absolute; left: 50%; top: 70%; transform: translate(-50%, -50%); text-align: center; color: #fff;
+                text-shadow: 0.4vmin 0.4vmin 0 rgba(28,20,51,0.55); }
+      #ltxt { font: 5.6vmin/1 "Bungee", system-ui, sans-serif; letter-spacing: 0.08em; }
+      #lpct { font: 3vmin/1 "Bungee", system-ui, sans-serif; color: var(--gold); margin-top: 1.2vmin; }
+      #ltxt::after { content: ""; display: inline-block; width: 1.6em; text-align: left; animation: dots 1.4s steps(4) infinite; }
+      @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+      #tip { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); max-width: 84vw; text-align: center;
+             font: 1.9vmin/1.3 "Bungee", system-ui, sans-serif; color: #fff; letter-spacing: 0.03em; padding: 1.4vmin 2.8vmin; border-radius: 99px;
+             background: rgba(28,20,51,0.55); transition: opacity 0.5s ease; display: flex; align-items: center; gap: 1.4vmin; }
+      #tip b { font-weight: normal; color: var(--ink); background: var(--gold); border-radius: 99px; padding: 0.7vmin 1.5vmin; letter-spacing: 0.08em; }
+      #tip span span { color: var(--gold); }
+      @media (prefers-reduced-motion: reduce) { #tip { transition: none; } }
+      #warning { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); max-width: 90vw; font: 14px system-ui, sans-serif; color: #000; display: none; z-index: 5; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <canvas id="three"></canvas>
+      <div id="logo">UMBRELLA<br><b>FLOW</b></div>
+      <div id="alt">
+        <div id="labels"><div class="top">100%</div><div>0%</div></div>
+        <div id="track">
+          <i style="bottom:25%"></i><i style="bottom:50%"></i><i style="bottom:75%"></i>
+          <div id="level"></div>
+          <div id="mark"><svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 7 2.5 12h19C21 7 17 3 12 3z" fill="#ffd14d"/><path d="M12 12v6.5a2 2 0 0 0 4 0" fill="none" stroke="#ffd14d" stroke-width="2" stroke-linecap="round"/></svg></div>
+        </div>
+      </div>
+      <div id="center"><div id="ltxt">LOADING</div><div id="lpct">0%</div></div>
+      <div id="tip"><b>TIP</b><span id="tiptext"></span></div>
+    </div>
+    <div id="warning"></div>
+
+    <!-- the flight: the real umbrella model (toon + outline) rising through 3D clouds; speed follows the download -->
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "./TemplateData/jsm/loaders/GLTFLoader.js";
+      try {
+        const cv = document.getElementById("three");
+        const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+        r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputColorSpace = THREE.SRGBColorSpace;
+        const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xd98a8c, 9, 34);
+        const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100); cam.position.set(0, -1.2, 6.2); cam.lookAt(0, 0.6, 0);
+        scene.add(new THREE.HemisphereLight(0xd8c6ff, 0x7a4a6a, 1.15));
+        const sun = new THREE.DirectionalLight(0xffcf9e, 2.4); sun.position.set(-4, 3, 5); scene.add(sun);
+        const steps = new THREE.DataTexture(new Uint8Array([105, 105, 105, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1);
+        steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
+        const outlined = (geo, mat, w) => {
+          const m = new THREE.Mesh(geo, mat);
+          const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x1c1433, side: THREE.BackSide, fog: true }));
+          o.material.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", `vec3 transformed = position + normal * ${w.toFixed(4)};`); };
+          m.add(o); return m;
+        };
+        // clouds: puffy clusters in a tall column around the flight path; they stream down past the camera
+        const cloudMat = new THREE.MeshToonMaterial({ color: 0xffe6ee, gradientMap: steps });
+        const puff = new THREE.IcosahedronGeometry(1, 3);
+        const clouds = [], H = 60, rnd = (a, b) => a + Math.random() * (b - a);
+        for (let i = 0; i < 34; i++) {
+          const g = new THREE.Group(), n = 4 + Math.floor(Math.random() * 4);
+          for (let k = 0; k < n; k++) {
+            const p = outlined(puff, cloudMat, 0.05); const s = rnd(0.7, 1.5);
+            p.scale.set(s * rnd(1.1, 1.6), s, s); p.position.set((k - n / 2) * rnd(0.9, 1.3), rnd(-0.3, 0.4) + (Math.abs(k - n / 2) < 1.2 ? 0.4 : 0), rnd(-0.5, 0.5)); g.add(p);
+          }
+          let x; do { x = rnd(-13, 13); } while (Math.abs(x) < 3.2);       // keep the umbrella's lane clear
+          g.position.set(x, rnd(-H / 2, H / 2), rnd(-16, -2.5)); g.scale.setScalar(rnd(0.55, 1.0)); g.userData.v = rnd(0.8, 1.2);
+          scene.add(g); clouds.push(g);
+        }
+        // wind streaks rushing down beside the umbrella
+        const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
+        const streaks = [];
+        for (let i = 0; i < 16; i++) {
+          const s = new THREE.Mesh(new THREE.PlaneGeometry(0.035, rnd(1.4, 3.2)), streakMat);
+          s.position.set(rnd(-3.2, 3.2), rnd(-8, 8), rnd(-1.5, 1.8)); scene.add(s); streaks.push(s);
+        }
+        const pivot = new THREE.Group(), spin = new THREE.Group(); pivot.add(spin); scene.add(pivot);
+        new GLTFLoader().load("TemplateData/umbrella.glb", (g) => {
+          const m = g.scene; m.position.sub(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()));
+          const meshes = []; m.traverse((o) => { if (o.isMesh) meshes.push(o); });
+          meshes.forEach((o) => {
+            const src = Array.isArray(o.material) ? o.material : [o.material];
+            const toon = src.map((s) => new THREE.MeshToonMaterial({ color: s.color, gradientMap: steps, side: THREE.DoubleSide }));
+            o.material = Array.isArray(o.material) ? toon : toon[0];
+            const ol = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0x1c1433, side: THREE.BackSide }));
+            ol.material.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = position + normal * 0.012;"); };
+            o.add(ol);
+          });
+          m.scale.setScalar(1.55); spin.add(m);
+        });
+        function size() { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 58 : 42; cam.updateProjectionMatrix(); }
+        addEventListener("resize", size); size();
+        let mx = 0; addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth * 2 - 1; });
+        let last = performance.now(), t = 0, speed = 3, alive = true, burst = 0;
+        window.ufStop3D = () => { alive = false; };
+        window.ufBurst = () => { burst = 0.001; };
+        (function frame(now) {
+          if (!alive) return;
+          now = now || performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+          const want = 3 + (window.ufProgress || 0) * 7 + (burst > 0 ? 30 : 0); speed += (want - speed) * Math.min(1, dt * 1.5);
+          for (const c of clouds) { c.position.y -= speed * c.userData.v * dt; if (c.position.y < -H / 2) { c.position.y += H; c.position.x = (Math.random() < 0.5 ? -1 : 1) * rnd(3.2, 13); } }
+          for (const s of streaks) { s.position.y -= speed * 2.4 * dt; if (s.position.y < -8) s.position.y += 16; s.material.opacity = Math.min(0.75, 0.25 + speed * 0.05); }
+          let up = 0; if (burst > 0) { burst += dt; up = burst * burst * 6; }               // ready: it shoots up and out
+          pivot.position.set(Math.sin(t * 0.7) * 0.35 + mx * 0.25, 0.75 + Math.sin(t * 1.4) * 0.12 + up, 0);
+          pivot.rotation.set(0.32 + Math.sin(t * 1.1) * 0.08, 0, Math.sin(t * 0.7) * -0.16 - mx * 0.08);   // leans into the sway
+          spin.rotation.y = t * (0.6 + speed * 0.05);
+          cam.position.x += (mx * 0.4 - cam.position.x) * Math.min(1, dt * 2); cam.lookAt(0, 0.6, 0);
+          r.render(scene, cam); requestAnimationFrame(frame);
+        })();
+      } catch (e) { console.warn("3D loading screen off:", e); }
+    </script>
+
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      function unityShowBanner(msg, type) {
+        var w = document.querySelector("#warning"), d = document.createElement("div");
+        d.textContent = msg; d.style.padding = "10px"; d.style.background = type == "error" ? "#f55" : "#ffd150";
+        w.appendChild(d); w.style.display = "block";
+        if (type != "error") setTimeout(function () { w.removeChild(d); if (!w.children.length) w.style.display = "none"; }, 5000);
+      }
+      (function () {   // tips that change while it loads
+        var tips = ["Point the <span>inside</span> of the umbrella into the wind to catch it",
+                    "<span>Close</span> the umbrella to dive, open it again for a <span>boost</span>",
+                    "Press <span>R</span> to fly back to your last checkpoint",
+                    "Press <span>TAB</span> any time to change your skin",
+                    "Climb the antenna: the <span>purple wind</span> takes you to Mount Olympus",
+                    "Two skins are hidden in <span>presents</span>. Can you find them?"];
+        var box = document.getElementById("tip"), el = document.getElementById("tiptext"), i = Math.floor(Math.random() * tips.length);
+        function show() { box.style.opacity = 0; setTimeout(function () { el.innerHTML = tips[i++ % tips.length]; box.style.opacity = 1; }, 450); }
+        show(); window.ufTips = setInterval(show, 4200);
+      })();
+      function setProgress(p) {
+        window.ufProgress = p; var h = Math.round(p * 100) + "%";
+        document.querySelector("#level").style.height = h;
+        document.querySelector("#mark").style.bottom = h;
+        document.querySelector("#lpct").textContent = p >= 0.999 ? "READY!" : Math.round(p * 100) + "%";
+      }
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/PersonalWeb.data",
+        frameworkUrl: buildUrl + "/PersonalWeb.framework.js",
+        codeUrl: buildUrl + "/PersonalWeb.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Fabuleo",
+        productName: "Umbrella Flow Personal",
+        productVersion: "1.9.0",
+        showBanner: unityShowBanner,
+      };
+      // the game always fills the whole window / frame (OpenGame and itch.io own the fullscreen button)
+      canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+            // the key is the part of the link after '#': it stays in this browser and is never sent to the website
+      async function ufUnlock() {
+        var k = location.hash.slice(1); try { if (k) localStorage.setItem("uf_key", k); else k = localStorage.getItem("uf_key") || ""; } catch (e) {}
+        if (k && location.hash) history.replaceState(null, "", location.pathname);
+        var locked = function () { var e = new Error("locked"); e.locked = true; return e; }; if (!k) throw locked();
+        var key; try { key = await crypto.subtle.importKey("raw", Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), function (c) { return c.charCodeAt(0); }), "AES-GCM", false, ["decrypt"]); } catch (e) { throw locked(); }
+        async function open(buf) { var gz = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(buf, 0, 12) }, key, new Uint8Array(buf, 12)); return await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); }
+        async function get(url, opt) { for (var i = 0; ; i++) { try { var r = await fetch(url, opt); if (!r.ok) throw new Error("download failed (" + r.status + ")"); return r; } catch (e) { if (i >= 3) throw e; await new Promise(function (f) { setTimeout(f, 800 * (i + 1)); }); } } }
+        var mb = await (await get("m?" + Date.now(), { cache: "no-store" })).arrayBuffer(), man; try { man = JSON.parse(new TextDecoder().decode(await open(mb))); } catch (e) { try { localStorage.removeItem("uf_key"); } catch (x) {} throw locked(); }
+        var store = null; try { store = await caches.open("uf-pieces"); } catch (e) {}
+        var todo = [], all = 0, done = 0, fromNet = 0, parts = {}, want = {};
+        Object.keys(man.files).forEach(function (f) { parts[f] = []; man.files[f].p.forEach(function (p, i) { todo.push({ f: f, i: i, p: p }); all += p.z; want[p.n] = 1; }); });
+        async function worker() {
+          for (var t; (t = todo.shift());) {
+            var url = new URL("p/" + t.p.n, location.href).href, r = store && await store.match(url), b;
+            if (r) b = await r.arrayBuffer(); else { b = await (await get(url)).arrayBuffer(); fromNet += b.byteLength; if (store) try { await store.put(url, new Response(b.slice(0))); } catch (e) {} }
+            parts[t.f][t.i] = new Blob([await open(b)]); done += t.p.z; setProgress(0.9 * done / all);
+          }
+        }
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        if (store) (await store.keys()).forEach(function (q) { if (!want[q.url.split("/").pop()]) store.delete(q); });
+        window.ufInfo = { made: man.made, downloadedMB: Math.round(fromNet / 1048576 * 10) / 10, wholeMB: Math.round(all / 1048576 * 10) / 10 }; console.log("[private web]", JSON.stringify(window.ufInfo));
+        var type = { data: "application/octet-stream", wasm: "application/wasm", framework: "text/javascript", loader: "text/javascript" }, u = {};
+        Object.keys(parts).forEach(function (f) { u[f] = URL.createObjectURL(new Blob(parts[f], { type: type[f] })); }); return u;
+      }
+
+      ufUnlock().then(function (u) {
+      config.dataUrl = u.data; config.frameworkUrl = u.framework; config.codeUrl = u.wasm;
+      var script = document.createElement("script");
+      script.src = u.loader;
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (p) { setProgress(0.9 + 0.1 * p); }).then(function () {
+          setProgress(1); if (window.ufBurst) window.ufBurst();          // the umbrella shoots up and out, the game fades in
+          var l = document.querySelector("#loading");
+          setTimeout(function () { l.classList.add("done"); }, 450);
+          setTimeout(function () { l.style.display = "none"; clearInterval(window.ufTips); if (window.ufStop3D) window.ufStop3D(); }, 1400);
+          canvas.focus();
+        }).catch(function (message) { unityShowBanner(String(message), "error"); });
+      };
+      document.body.appendChild(script);
+      }).catch(function (e) { document.querySelector("#ltxt").textContent = e.locked ? "LOCKED" : "ERROR"; document.querySelector("#lpct").textContent = e.locked ? "Open your own link" : String(e.message || e); console.error(e); });
+    </script>
+  </body>
+</html>
